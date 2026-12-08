@@ -1,0 +1,46 @@
+import axios from 'axios';
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api/v1';
+
+/**
+ * Custom event dispatched when an authenticated session expires or returns 401.
+ */
+export const AUTH_UNAUTHORIZED_EVENT = 'vayen:auth:unauthorized';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  timeout: 15000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers['Content-Type'];
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const requestUrl = error?.config?.url || '';
+
+    const isAuthProbeOrLogin =
+      requestUrl.includes('/auth/me') ||
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register');
+
+    if (status === 401 && !isAuthProbeOrLogin && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export default api;
