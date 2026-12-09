@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const configuredApiUrl = "https://vayenstore.onrender.com/api/v1"
 
 if (
   import.meta.env.PROD &&
@@ -13,7 +13,7 @@ if (
 }
 
 export const API_BASE_URL = (
-  configuredApiUrl || 'http://localhost:5000/api/v1'
+  configuredApiUrl || 'https://vayenstore.onrender.com/api/v1'
 ).replace(/\/+$/, '');
 
 /**
