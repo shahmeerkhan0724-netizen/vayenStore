@@ -23,8 +23,12 @@ import uploadRoutes from './routes/uploadRoutes.js';
 
 const app = express();
 
-// Trust first reverse proxy in production so rate limiting & secure cookies work accurately
-if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === 'true') {
+// Trust first reverse proxy in production / Render so rate limiting & secure cookies work accurately
+if (
+  process.env.NODE_ENV === 'production' ||
+  process.env.TRUST_PROXY === 'true' ||
+  process.env.RENDER === 'true'
+) {
   app.set('trust proxy', 1);
 }
 
@@ -63,15 +67,28 @@ const healthHandler = (req, res) => {
     3: 'disconnecting',
   };
 
-  sendSuccess(res, {
+  const readyState = mongoose.connection.readyState;
+  const dbStatus = dbStates[readyState] || 'unknown';
+  const isDbConnected = readyState === 1;
+  const payload = {
+    status: isDbConnected || process.env.NODE_ENV === 'test' ? 'ok' : 'degraded',
+    environment: process.env.NODE_ENV || 'development',
+    database: dbStatus,
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  };
+
+  if (!isDbConnected && process.env.NODE_ENV !== 'test') {
+    return res.status(503).json({
+      success: false,
+      message: 'Service unavailable: database is not connected',
+      data: payload,
+    });
+  }
+
+  return sendSuccess(res, {
     message: 'API is healthy',
-    data: {
-      status: 'ok',
-      environment: process.env.NODE_ENV || 'development',
-      database: dbStates[mongoose.connection.readyState] || 'unknown',
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    },
+    data: payload,
   });
 };
 

@@ -2,6 +2,7 @@ import { Info, Shield, Store, User } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
+import { API_BASE_URL } from '../services/api';
 import { formatDateTime } from '../utils/formatters';
 
 function Settings() {
@@ -103,7 +104,7 @@ function Settings() {
             <div className="flex items-center justify-between rounded-xl bg-cream-light px-4 py-3">
               <span className="font-medium">API Endpoint</span>
               <span className="font-mono text-xs text-charcoal/75">
-                {import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1'}
+                {API_BASE_URL}
               </span>
             </div>
           </div>

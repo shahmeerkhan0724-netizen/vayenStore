@@ -51,8 +51,25 @@ process.on('uncaughtException', (error) => {
   gracefulShutdown('uncaughtException', 1);
 });
 
+const warnProductionConfig = () => {
+  if (process.env.RENDER === 'true' && process.env.NODE_ENV !== 'production') {
+    console.warn(
+      `[Security Warning] Render environment detected with NODE_ENV="${process.env.NODE_ENV || 'development'}". Set NODE_ENV=production on Render.`
+    );
+  }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!process.env.CLIENT_URL || !process.env.ADMIN_URL)
+  ) {
+    console.warn(
+      '[Security Warning] CLIENT_URL and/or ADMIN_URL are missing in production; CORS requests from browsers will be blocked.'
+    );
+  }
+};
+
 const startServer = async () => {
   try {
+    warnProductionConfig();
     await connectDB();
     configureCloudinary();
 

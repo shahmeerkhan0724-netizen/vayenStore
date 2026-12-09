@@ -1,7 +1,20 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api/v1';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+
+if (
+  import.meta.env.PROD &&
+  (!configuredApiUrl ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configuredApiUrl))
+) {
+  throw new Error(
+    'Invalid production API configuration: VITE_API_URL must point to the deployed backend API.'
+  );
+}
+
+export const API_BASE_URL = (
+  configuredApiUrl || 'http://localhost:5000/api/v1'
+).replace(/\/+$/, '');
 
 /**
  * Custom event dispatched when an authenticated session expires or returns 401.
@@ -11,9 +24,10 @@ export const AUTH_UNAUTHORIZED_EVENT = 'vayen:auth:unauthorized';
 const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
   },
 });
 

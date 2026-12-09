@@ -71,10 +71,13 @@ export const verifyToken = (token) => {
  */
 export const getCookieOptions = ({ maxAge, path = '/' } = {}) => {
   const isProduction = process.env.NODE_ENV === 'production';
-  const sameSiteRaw = (process.env.COOKIE_SAME_SITE || (isProduction ? 'none' : 'lax')).toLowerCase();
+  const isDeployedHttps = isProduction || process.env.RENDER === 'true';
+  const sameSiteRaw = (
+    process.env.COOKIE_SAME_SITE || (isDeployedHttps ? 'none' : 'lax')
+  ).toLowerCase();
   const sameSite = ['strict', 'lax', 'none'].includes(sameSiteRaw) ? sameSiteRaw : 'lax';
   const secure =
-    isProduction || process.env.COOKIE_SECURE === 'true' || sameSite === 'none';
+    isDeployedHttps || process.env.COOKIE_SECURE === 'true' || sameSite === 'none';
 
   const cookieOptions = {
     httpOnly: true,

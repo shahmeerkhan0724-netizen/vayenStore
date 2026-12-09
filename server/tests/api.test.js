@@ -8,7 +8,7 @@ process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.ADMIN_URL = 'http://localhost:5174';
 
 const { default: app } = await import('../app.js');
-const { generateToken, createHashedToken, hashToken } = await import(
+const { generateToken, createHashedToken, hashToken, getCookieOptions } = await import(
   '../utils/generateToken.js'
 );
 const { detectImageMimeFromBuffer } = await import(
@@ -406,6 +406,83 @@ describe('CORS Preflight & CSRF Origin Defenses', () => {
     assert.equal(res.status, 403);
     assert.equal(body.success, false);
     assert.match(body.message, /CSRF/i);
+  });
+
+  it('blocks cookie-authenticated mutating requests missing Origin/Referer in production', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/orders`, {
+        method: 'POST',
+        headers: {
+          Cookie: 'token=some-session-cookie',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+      const body = await res.json();
+      assert.equal(res.status, 403);
+      assert.equal(body.success, false);
+      assert.match(body.message, /Origin or Referer/i);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it('blocks requests with Origin: null (e.g. sandboxed iframe)', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/orders`, {
+      method: 'POST',
+      headers: {
+        Origin: 'null',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+    const body = await res.json();
+    assert.equal(res.status, 403);
+    assert.equal(body.success, false);
+  });
+
+  it('returns 503 on /api/v1/health when NODE_ENV=production and database is disconnected', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/health`);
+      const body = await res.json();
+      assert.equal(res.status, 503);
+      assert.equal(body.success, false);
+      assert.equal(body.data.status, 'degraded');
+      assert.equal(body.data.database, 'disconnected');
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it('configures cross-site HttpOnly Secure SameSite=None cookies in production without foreign domain', () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevSameSite = process.env.COOKIE_SAME_SITE;
+    const prevSecure = process.env.COOKIE_SECURE;
+    const prevDomain = process.env.COOKIE_DOMAIN;
+
+    process.env.NODE_ENV = 'production';
+    delete process.env.COOKIE_SAME_SITE;
+    delete process.env.COOKIE_SECURE;
+    process.env.COOKIE_DOMAIN = '';
+
+    try {
+      const opts = getCookieOptions({ maxAge: 60000 });
+      assert.equal(opts.httpOnly, true);
+      assert.equal(opts.secure, true);
+      assert.equal(opts.sameSite, 'none');
+      assert.equal(opts.path, '/');
+      assert.equal('domain' in opts, false);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      if (prevSameSite !== undefined) process.env.COOKIE_SAME_SITE = prevSameSite;
+      if (prevSecure !== undefined) process.env.COOKIE_SECURE = prevSecure;
+      if (prevDomain !== undefined) process.env.COOKIE_DOMAIN = prevDomain;
+      else delete process.env.COOKIE_DOMAIN;
+    }
   });
 });
 

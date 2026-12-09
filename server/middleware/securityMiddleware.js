@@ -143,6 +143,7 @@ export const buildCorsOptions = () => {
       'Content-Type',
       'Authorization',
       'X-Requested-With',
+      'X-CSRF-Token',
       'Idempotency-Key',
     ],
     exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
@@ -188,11 +189,10 @@ export const verifyCsrfOrigin = (req, res, next) => {
 
   const hasAuthCookie = Boolean(req.cookies?.token || req.cookies?.adminToken);
   const hasBearer = Boolean(req.headers.authorization?.startsWith('Bearer '));
-  if (
-    process.env.NODE_ENV === 'production' &&
-    hasAuthCookie &&
-    !hasBearer
-  ) {
+  const enforceStrictCsrf =
+    process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+
+  if (enforceStrictCsrf && hasAuthCookie && !hasBearer) {
     return next(
       new ApiError(403, 'Missing Origin or Referer header on cookie-authenticated request')
     );
